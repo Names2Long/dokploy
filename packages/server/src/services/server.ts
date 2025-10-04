@@ -13,11 +13,18 @@ export const createServer = async (
 	input: typeof apiCreateServer._type,
 	organizationId: string,
 ) => {
+	
+	// Normalize user input: trim leading/trailing whitespace from the IP
+  	const cleanedInput = {
+    	...input,
+    	ipAddress: input.ipAddress.trim(),
+  	}
+
 	const newServer = await db
 		.insert(server)
 		.values({
-			...input,
-			organizationId: organizationId,
+			...cleanedInput, // Use cleanedInput here
+			organizationId,
 			createdAt: new Date().toISOString(),
 		})
 		.returning()
@@ -33,6 +40,7 @@ export const createServer = async (
 	return newServer;
 };
 
+// Read Operations 
 export const findServerById = async (serverId: string) => {
 	const currentServer = await db.query.server.findFirst({
 		where: eq(server.serverId, serverId),
@@ -63,6 +71,7 @@ export const findServersByUserId = async (userId: string) => {
 	return servers;
 };
 
+// Delete Server
 export const deleteServer = async (serverId: string) => {
 	const currentServer = await db
 		.delete(server)
@@ -73,6 +82,7 @@ export const deleteServer = async (serverId: string) => {
 	return currentServer;
 };
 
+// Active Services Check
 export const haveActiveServices = async (serverId: string) => {
 	const currentServer = await db.query.server.findFirst({
 		where: eq(server.serverId, serverId),
@@ -107,15 +117,21 @@ export const haveActiveServices = async (serverId: string) => {
 	return true;
 };
 
+// Update Server
 export const updateServerById = async (
 	serverId: string,
 	serverData: Partial<Server>,
 ) => {
+
+	 // Normalize when an ipAddress is provided in a partial update
+  	const data: Partial<Server> = { ...serverData };
+  		if (typeof data.ipAddress === "string") {
+    		data.ipAddress = data.ipAddress.trim();
+  	}
+
 	const result = await db
 		.update(server)
-		.set({
-			...serverData,
-		})
+		.set(data) // use normalized data
 		.where(eq(server.serverId, serverId))
 		.returning()
 		.then((res) => res[0]);
@@ -123,6 +139,7 @@ export const updateServerById = async (
 	return result;
 };
 
+// List Servers
 export const getAllServers = async () => {
 	const servers = await db.query.server.findMany();
 	return servers;
